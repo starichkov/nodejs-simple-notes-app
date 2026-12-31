@@ -383,7 +383,7 @@ export class CouchDbNoteRepository extends NoteRepository {
         } catch (error) {
             console.error(`Failed to update note with ID ${id}:`, error);
             if (error.statusCode === 409) {
-                throw new Error('Document was modified concurrently. Please try again.');
+                throw new Error('Document was modified concurrently. Please try again.', { cause: error });
             }
             throw error;
         }
