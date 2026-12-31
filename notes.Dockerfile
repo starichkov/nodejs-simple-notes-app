@@ -9,8 +9,9 @@ RUN npm ci --only=production && npm cache clean --force
 
 # Runtime stage: minimal image, non-root user
 FROM node:26-alpine3.25 AS runner
-# Install wget for health checks
-RUN apk add --no-cache wget
+# Install wget for health checks and remove unused npm tooling from the runtime image
+RUN apk add --no-cache wget && \
+    rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 ENV NODE_ENV=production
 WORKDIR /app
 
