@@ -12,12 +12,14 @@ on:
 jobs:
   build:
 
-    runs-on: ubuntu-22.04
-
     strategy:
+      fail-fast: false
       matrix:
+        os: [ubuntu-22.04, ubuntu-22.04-arm]
         node-version: [22.x, 24.x, 26.x]
         # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
+
+    runs-on: ${{ matrix.os }}
 
     steps:
     - name: Checkout code
@@ -42,11 +44,11 @@ jobs:
       run: npm run format:check
 
     - name: Run unit tests with coverage
-      if: matrix.node-version == '26.x'
+      if: matrix.node-version == '26.x' && matrix.os == 'ubuntu-22.04'
       run: npm run test:coverage
 
     - name: Upload coverage to Codecov
-      if: matrix.node-version == '26.x'
+      if: matrix.node-version == '26.x' && matrix.os == 'ubuntu-22.04'
       uses: codecov/codecov-action@v7
       with:
         token: ${{ secrets.CODECOV_TOKEN }}
@@ -56,13 +58,15 @@ jobs:
         fail_ci_if_error: true
 
   docker-compose-tests:
-    runs-on: ubuntu-22.04
     needs: build
 
     strategy:
       matrix:
+        os: [ubuntu-22.04, ubuntu-22.04-arm]
         database: [couchdb, mongodb]
       fail-fast: false
+
+    runs-on: ${{ matrix.os }}
 
     steps:
     - name: Checkout code

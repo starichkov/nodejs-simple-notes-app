@@ -17,7 +17,11 @@ We have **two workflows** that provide testing and documentation automation:
 - **Deploys to GitHub Pages** for public access
 - **Three-job pipeline** that separates generation, quality checks, and deployment
 
-Both workflows run on `ubuntu-22.04` and are configured in `.github/workflows/`.
+The build and Docker test jobs run on both `ubuntu-22.04` and
+`ubuntu-22.04-arm` through runner matrices, without duplicating their steps.
+Coverage reporting and documentation generation remain single-runner jobs to
+avoid duplicate reports and artifacts. The GitHub Pages deployment remains a
+single `ubuntu-22.04` job. Workflows are configured in `.github/workflows/`.
 
 ## 🔧 Workflows
 
@@ -27,8 +31,8 @@ Both workflows run on `ubuntu-22.04` and are configured in `.github/workflows/`.
 
 **Two Jobs**:
 
-1. **`build`** - Dependency installation and project build across Node.js versions; coverage on Node.js 26
-2. **`docker-compose-tests`** - Database integration testing (matrix: CouchDB × MongoDB)
+1. **`build`** - Dependency installation and project build across Node.js versions and runner architectures; coverage on Node.js 26 x64 only
+2. **`docker-compose-tests`** - Database integration testing across runner architectures (matrix: Ubuntu x64/ARM × CouchDB/MongoDB)
 
 **Triggers**:
 - Push to `main` branch
@@ -47,8 +51,8 @@ docker-compose-tests (parallel: CouchDB + MongoDB)
 
 **Three Jobs**:
 
-1. **`generate-docs`** - Generates and uploads the JSDoc site as a 30-day artifact
-2. **`docs-quality`** - Downloads the artifact and runs link and coverage checks
+1. **`generate-docs`** - Generates and uploads one JSDoc artifact on the primary runner with 30-day retention
+2. **`docs-quality`** - Downloads the single artifact and runs link and coverage checks once
 3. **`deploy-docs`** - Publishes the artifact to GitHub Pages after the checks pass
 
 **Triggers**:
@@ -58,9 +62,9 @@ docker-compose-tests (parallel: CouchDB + MongoDB)
 
 **Execution Flow**:
 ```
-Generate (`checkout`, Node.js 26, `npm ci`, `npm run docs`)
+Generate once on `ubuntu-22.04` (`checkout`, Node.js 26, `npm ci`, `npm run docs`)
    ↓
-Artifact (upload generated `docs/`)
+One generated `docs/` artifact
    ↓
 Quality Check (download artifact, link validation, coverage analysis)
    ↓
@@ -93,7 +97,7 @@ Deploy (GitHub Pages - main branch pushes only)
 
 #### Documentation Generation
 - ✅ **JSDoc compilation** from source code comments
-- ✅ **Generated site upload** as the `documentation` artifact
+- ✅ **Generated site upload** as one `documentation` artifact
 - ✅ **30-day artifact retention** for generated `docs/`
 
 #### Quality Validation
@@ -114,7 +118,7 @@ Deploy (GitHub Pages - main branch pushes only)
 # Secure credential generation for each test run
 - name: Configure test credentials
   run: |
-    echo "MONGODB_PASSWORD=ci_test_$(openssl rand -hex 12)" >> $GITHUB_ENV
+      echo "MONGODB_PASSWORD=ci_test_$(openssl rand -hex 12)" >> $GITHUB_ENV
 ```
 
 **Benefits**:
@@ -339,10 +343,10 @@ node scripts/check-docs-coverage.js    # Quality check
 **Node.js Requirements:**
 ```json
 {
-  "engines": {
-    "node": ">=22.0.0",
-    "npm": ">=10.0.0"
-  }
+    "engines": {
+        "node": ">=22.0.0",
+        "npm": ">=10.0.0"
+    }
 }
 ```
 
@@ -353,31 +357,31 @@ The test workflow covers Node.js 22, 24, and 26. The documentation workflow uses
 ### For Contributors
 
 1. **Always test locally first:**
-   ```bash
-   # Test code
-   npm test
-   ./validate-ci.sh quick
-   
-   # Test documentation
-   npm run docs
-   node scripts/check-docs-coverage.js
-   ```
+    ```bash
+    # Test code
+    npm test
+    ./validate-ci.sh quick
+
+    # Test documentation
+    npm run docs
+    node scripts/check-docs-coverage.js
+    ```
 
 2. **Ensure credentials are set** when testing Docker Compose locally
 
 3. **Keep Docker environment clean** after testing
 
 4. **Write comprehensive JSDoc comments:**
-   ```javascript
-   /**
-    * Brief description
-    * @param {type} name - Description
-    * @returns {type} Description
-    * @throws {Error} When error occurs
-    * @example
-    * // Usage example
-    */
-   ```
+    ```javascript
+    /**
+     * Brief description
+     * @param {type} name - Description
+     * @returns {type} Description
+     * @throws {Error} When error occurs
+     * @example
+     * // Usage example
+     */
+    ```
 
 5. **Check documentation coverage** before pushing - aim for 95%+
 
@@ -387,9 +391,9 @@ The test workflow covers Node.js 22, 24, and 26. The documentation workflow uses
 2. **Review failed builds** quickly - logs are available in GitHub Actions
 3. **Keep workflows simple** - resist adding complexity
 4. **Monitor documentation quality:**
-   - Check coverage reports in failed builds
-   - Ensure GitHub Pages deploys successfully
-   - Review documentation accuracy periodically
+    - Check coverage reports in failed builds
+    - Ensure GitHub Pages deploys successfully
+    - Review documentation accuracy periodically
 5. **Maintain Node.js LTS compatibility** - update when new LTS releases
 
 ## 🚀 Benefits of This Approach
@@ -426,4 +430,4 @@ The test workflow covers Node.js 22, 24, and 26. The documentation workflow uses
 
 ---
 
-This comprehensive approach ensures that every commit is properly tested AND documented, providing both code quality and professional documentation without overwhelming complexity or long execution times. 
+This comprehensive approach ensures that every commit is properly tested AND documented, providing both code quality and professional documentation without overwhelming complexity or long execution times.
